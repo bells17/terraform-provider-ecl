@@ -104,7 +104,7 @@ func dataSourceStorageVolumeV1Read(d *schema.ResourceData, meta interface{}) err
 	if _, ok := d.GetOk("volume_id"); ok {
 		v, err := volumes.Get(client, d.Get("volume_id").(string)).Extract()
 		if err != nil {
-			return fmt.Errorf(noResultMessage)
+			return fmt.Errorf("%s", noResultMessage)
 		}
 		return volumeSchemaSet(d, v)
 	}
@@ -121,7 +121,7 @@ func dataSourceStorageVolumeV1Read(d *schema.ResourceData, meta interface{}) err
 	}
 
 	if len(tmpAllVolumes) < 1 {
-		return fmt.Errorf(noResultMessage)
+		return fmt.Errorf("%s", noResultMessage)
 	}
 
 	var allVolumes []volumes.Volume
@@ -143,7 +143,7 @@ func dataSourceStorageVolumeV1Read(d *schema.ResourceData, meta interface{}) err
 	log.Printf("[DEBUG] Refined Volumes: %#v", refinedVolumes)
 
 	if len(refinedVolumes) < 1 {
-		return fmt.Errorf(noResultMessage)
+		return fmt.Errorf("%s", noResultMessage)
 	}
 
 	if len(refinedVolumes) > 1 {

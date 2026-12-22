@@ -103,14 +103,14 @@ func Provider() terraform.ResourceProvider {
 			"project_domain_id": &schema.Schema{
 				Type:        schema.TypeString,
 				Optional:    true,
-				DefaultFunc: schema.EnvDefaultFunc("OS_PROJECT_DOMAIN_ID", "default"),
+				DefaultFunc: schema.EnvDefaultFunc("OS_PROJECT_DOMAIN_ID", ""),
 				Description: descriptions["project_domain_id"],
 			},
 
 			"domain_id": &schema.Schema{
 				Type:        schema.TypeString,
 				Optional:    true,
-				DefaultFunc: schema.EnvDefaultFunc("OS_DOMAIN_ID", "default"),
+				DefaultFunc: schema.EnvDefaultFunc("OS_DOMAIN_ID", ""),
 				Description: descriptions["domain_id"],
 			},
 
@@ -126,6 +126,13 @@ func Provider() terraform.ResourceProvider {
 				Optional:    true,
 				DefaultFunc: schema.EnvDefaultFunc("OS_DEFAULT_DOMAIN", "default"),
 				Description: descriptions["default_domain"],
+			},
+
+			"compute_microversion": &schema.Schema{
+				Type:        schema.TypeString,
+				Optional:    true,
+				DefaultFunc: schema.EnvDefaultFunc("OS_COMPUTE_API_VERSION", ""),
+				Description: descriptions["compute_microversion"],
 			},
 
 			"insecure": &schema.Schema{
@@ -310,6 +317,9 @@ func init() {
 
 		"default_domain": "The name of the Domain ID to scope to if no other domain is specified. Defaults to `default` (Identity v3).",
 
+		"compute_microversion": "The Nova API microversion to request for Compute v2 calls (e.g. `2.37`).\n" +
+			"Leave empty to use the base API version.",
+
 		"insecure": "Trust self-signed certificates.",
 
 		"cacert_file": "A Custom CA certificate.",
@@ -328,27 +338,28 @@ func init() {
 
 func configureProvider(d *schema.ResourceData) (interface{}, error) {
 	config := Config{
-		CACertFile:        d.Get("cacert_file").(string),
-		ClientCertFile:    d.Get("cert").(string),
-		ClientKeyFile:     d.Get("key").(string),
-		Cloud:             d.Get("cloud").(string),
-		DefaultDomain:     d.Get("default_domain").(string),
-		DomainID:          d.Get("domain_id").(string),
-		DomainName:        d.Get("domain_name").(string),
-		EndpointType:      d.Get("endpoint_type").(string),
-		ForceSSSEndpoint:  d.Get("force_sss_endpoint").(string),
-		IdentityEndpoint:  d.Get("auth_url").(string),
-		Password:          d.Get("password").(string),
-		ProjectDomainID:   d.Get("project_domain_id").(string),
-		ProjectDomainName: d.Get("project_domain_name").(string),
-		Region:            d.Get("region").(string),
-		Token:             d.Get("token").(string),
-		TenantID:          d.Get("tenant_id").(string),
-		TenantName:        d.Get("tenant_name").(string),
-		UserDomainID:      d.Get("user_domain_id").(string),
-		UserDomainName:    d.Get("user_domain_name").(string),
-		Username:          d.Get("user_name").(string),
-		UserID:            d.Get("user_id").(string),
+		CACertFile:          d.Get("cacert_file").(string),
+		ClientCertFile:      d.Get("cert").(string),
+		ComputeMicroversion: d.Get("compute_microversion").(string),
+		ClientKeyFile:       d.Get("key").(string),
+		Cloud:               d.Get("cloud").(string),
+		DefaultDomain:       d.Get("default_domain").(string),
+		DomainID:            d.Get("domain_id").(string),
+		DomainName:          d.Get("domain_name").(string),
+		EndpointType:        d.Get("endpoint_type").(string),
+		ForceSSSEndpoint:    d.Get("force_sss_endpoint").(string),
+		IdentityEndpoint:    d.Get("auth_url").(string),
+		Password:            d.Get("password").(string),
+		ProjectDomainID:     d.Get("project_domain_id").(string),
+		ProjectDomainName:   d.Get("project_domain_name").(string),
+		Region:              d.Get("region").(string),
+		Token:               d.Get("token").(string),
+		TenantID:            d.Get("tenant_id").(string),
+		TenantName:          d.Get("tenant_name").(string),
+		UserDomainID:        d.Get("user_domain_id").(string),
+		UserDomainName:      d.Get("user_domain_name").(string),
+		Username:            d.Get("user_name").(string),
+		UserID:              d.Get("user_id").(string),
 	}
 
 	v, ok := d.GetOkExists("insecure")

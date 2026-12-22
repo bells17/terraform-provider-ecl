@@ -697,28 +697,30 @@ func isProjectScoped(authInfo *AuthInfo) bool {
 // setDomainIfNeeded will set a DomainID and DomainName
 // to ProjectDomain* and UserDomain* if not already set.
 func setDomainIfNeeded(cloud *Cloud) *Cloud {
-	if cloud.AuthInfo.DomainID != "" {
-		if cloud.AuthInfo.UserDomainID == "" {
-			cloud.AuthInfo.UserDomainID = cloud.AuthInfo.DomainID
+	ai := cloud.AuthInfo
+
+	if ai.DomainID != "" {
+		if ai.UserDomainID == "" && ai.UserDomainName == "" {
+			ai.UserDomainID = ai.DomainID
 		}
 
-		if cloud.AuthInfo.ProjectDomainID == "" {
-			cloud.AuthInfo.ProjectDomainID = cloud.AuthInfo.DomainID
+		if ai.ProjectDomainID == "" && ai.ProjectDomainName == "" {
+			ai.ProjectDomainID = ai.DomainID
 		}
 
-		cloud.AuthInfo.DomainID = ""
+		ai.DomainID = ""
 	}
 
-	if cloud.AuthInfo.DomainName != "" {
-		if cloud.AuthInfo.UserDomainName == "" {
-			cloud.AuthInfo.UserDomainName = cloud.AuthInfo.DomainName
+	if ai.DomainName != "" {
+		if ai.UserDomainName == "" && ai.UserDomainID == "" {
+			ai.UserDomainName = ai.DomainName
 		}
 
-		if cloud.AuthInfo.ProjectDomainName == "" {
-			cloud.AuthInfo.ProjectDomainName = cloud.AuthInfo.DomainName
+		if ai.ProjectDomainName == "" && ai.ProjectDomainID == "" {
+			ai.ProjectDomainName = ai.DomainName
 		}
 
-		cloud.AuthInfo.DomainName = ""
+		ai.DomainName = ""
 	}
 
 	// If Domain fields are still not set, and if DefaultDomain has a value,

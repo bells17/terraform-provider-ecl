@@ -71,7 +71,6 @@ func resourceImageStoragesImageV2() *schema.Resource {
 			"min_disk_gb": &schema.Schema{
 				Type:         schema.TypeInt,
 				Optional:     true,
-				ForceNew:     true,
 				ValidateFunc: validatePositiveInt,
 				Default:      0,
 			},
@@ -79,7 +78,6 @@ func resourceImageStoragesImageV2() *schema.Resource {
 			"min_ram_mb": &schema.Schema{
 				Type:         schema.TypeInt,
 				Optional:     true,
-				ForceNew:     true,
 				ValidateFunc: validatePositiveInt,
 				Default:      0,
 			},
@@ -92,7 +90,6 @@ func resourceImageStoragesImageV2() *schema.Resource {
 			"protected": &schema.Schema{
 				Type:     schema.TypeBool,
 				Optional: true,
-				ForceNew: true,
 				Default:  false,
 			},
 
@@ -160,6 +157,11 @@ func resourceImageStoragesImageV2() *schema.Resource {
 
 			"update_at": &schema.Schema{
 				Type:     schema.TypeString,
+				Computed: true,
+			},
+
+			"virtual_size": &schema.Schema{
+				Type:     schema.TypeInt,
 				Computed: true,
 			},
 		},
@@ -292,6 +294,7 @@ func resourceImageStoragesImageV2Read(d *schema.ResourceData, meta interface{}) 
 	d.Set("name", img.Name)
 	d.Set("protected", img.Protected)
 	d.Set("size_bytes", img.SizeBytes)
+	d.Set("virtual_size", img.VirtualSize)
 	d.Set("tags", img.Tags)
 	d.Set("visibility", img.Visibility)
 	d.Set("region", GetRegion(d, config))
@@ -317,6 +320,18 @@ func resourceImageStoragesImageV2Update(d *schema.ResourceData, meta interface{}
 		visibility := resourceImageStoragesImageV2VisibilityFromString(d.Get("visibility").(string))
 		v := images.UpdateVisibility{Visibility: visibility}
 		updateOpts = append(updateOpts, v)
+	}
+
+	if d.HasChange("min_disk_gb") {
+		updateOpts = append(updateOpts, replaceImageMinDisk{NewMinDisk: d.Get("min_disk_gb").(int)})
+	}
+
+	if d.HasChange("min_ram_mb") {
+		updateOpts = append(updateOpts, replaceImageMinRAM{NewMinRAM: d.Get("min_ram_mb").(int)})
+	}
+
+	if d.HasChange("protected") {
+		updateOpts = append(updateOpts, replaceImageProtected{NewProtected: d.Get("protected").(bool)})
 	}
 
 	if d.HasChange("name") {
@@ -409,6 +424,48 @@ func resourceImageStoragesImageV2Update(d *schema.ResourceData, meta interface{}
 	}
 
 	return resourceImageStoragesImageV2Read(d, meta)
+}
+
+// replaceImageMinDisk is an images.Patch replacing the min_disk property.
+type replaceImageMinDisk struct {
+	NewMinDisk int
+}
+
+// ToImagePatchMap assembles a request body based on replaceImageMinDisk.
+func (r replaceImageMinDisk) ToImagePatchMap() map[string]interface{} {
+	return map[string]interface{}{
+		"op":    "replace",
+		"path":  "/min_disk",
+		"value": r.NewMinDisk,
+	}
+}
+
+// replaceImageMinRAM is an images.Patch replacing the min_ram property.
+type replaceImageMinRAM struct {
+	NewMinRAM int
+}
+
+// ToImagePatchMap assembles a request body based on replaceImageMinRAM.
+func (r replaceImageMinRAM) ToImagePatchMap() map[string]interface{} {
+	return map[string]interface{}{
+		"op":    "replace",
+		"path":  "/min_ram",
+		"value": r.NewMinRAM,
+	}
+}
+
+// replaceImageProtected is an images.Patch replacing the protected property.
+type replaceImageProtected struct {
+	NewProtected bool
+}
+
+// ToImagePatchMap assembles a request body based on replaceImageProtected.
+func (r replaceImageProtected) ToImagePatchMap() map[string]interface{} {
+	return map[string]interface{}{
+		"op":    "replace",
+		"path":  "/protected",
+		"value": r.NewProtected,
+	}
 }
 
 func resourceImageStoragesImageV2Delete(d *schema.ResourceData, meta interface{}) error {

@@ -246,3 +246,98 @@ func TestAuthOptionsCreationFromLegacyEnv(t *testing.T) {
 		}
 	}
 }
+
+func authOptsForDomains(t *testing.T, info *clientconfig.AuthInfo) *eclcloud.AuthOptions {
+	t.Helper()
+
+	for _, k := range []string{
+		"OS_CLOUD", "OS_DOMAIN_ID", "OS_DOMAIN_NAME", "OS_DEFAULT_DOMAIN",
+		"OS_USER_DOMAIN_ID", "OS_USER_DOMAIN_NAME",
+		"OS_PROJECT_DOMAIN_ID", "OS_PROJECT_DOMAIN_NAME",
+		"OS_PROJECT_ID", "OS_PROJECT_NAME", "OS_TENANT_ID", "OS_TENANT_NAME",
+	} {
+		t.Setenv(k, "")
+	}
+
+	info.AuthURL = "https://keystone.example.invalid/v3/"
+	info.Username = "user"
+	info.Password = "dummy"
+	info.ProjectName = "project"
+
+	ao, err := clientconfig.AuthOptions(&clientconfig.ClientOpts{AuthInfo: info})
+	th.AssertNoErr(t, err)
+	return ao
+}
+
+func TestAuthOptionsUserDomainNameWithDefaultDomain(t *testing.T) {
+	ao := authOptsForDomains(t, &clientconfig.AuthInfo{
+		UserDomainName: "Default",
+		DefaultDomain:  "default",
+	})
+
+	th.AssertEquals(t, "Default", ao.DomainName)
+	th.AssertEquals(t, "", ao.DomainID)
+	// Project domain was not specified so it falls back to default_domain.
+	th.AssertEquals(t, "default", ao.Scope.DomainID)
+}
+
+func TestAuthOptionsProjectDomainNameWithDefaultDomain(t *testing.T) {
+	ao := authOptsForDomains(t, &clientconfig.AuthInfo{
+		ProjectDomainName: "Default",
+		DefaultDomain:     "default",
+	})
+
+	th.AssertEquals(t, "Default", ao.Scope.DomainName)
+	th.AssertEquals(t, "", ao.Scope.DomainID)
+	th.AssertEquals(t, "default", ao.DomainID)
+	th.AssertEquals(t, "", ao.DomainName)
+}
+
+func TestAuthOptionsBothDomainNamesWithDefaultDomain(t *testing.T) {
+	ao := authOptsForDomains(t, &clientconfig.AuthInfo{
+		UserDomainName:    "Default",
+		ProjectDomainName: "Default",
+		DefaultDomain:     "default",
+	})
+
+	th.AssertEquals(t, "Default", ao.DomainName)
+	th.AssertEquals(t, "", ao.DomainID)
+	th.AssertEquals(t, "Default", ao.Scope.DomainName)
+	th.AssertEquals(t, "", ao.Scope.DomainID)
+}
+
+func TestAuthOptionsNoDomainFallsBackToDefaultDomain(t *testing.T) {
+	ao := authOptsForDomains(t, &clientconfig.AuthInfo{
+		DefaultDomain: "default",
+	})
+
+	th.AssertEquals(t, "default", ao.DomainID)
+	th.AssertEquals(t, "", ao.DomainName)
+	th.AssertEquals(t, "default", ao.Scope.DomainID)
+	th.AssertEquals(t, "", ao.Scope.DomainName)
+}
+
+func TestAuthOptionsDomainIDWithUserDomainName(t *testing.T) {
+	ao := authOptsForDomains(t, &clientconfig.AuthInfo{
+		DomainID:       "domain-id",
+		UserDomainName: "Default",
+		DefaultDomain:  "default",
+	})
+
+	// The user domain was given by name, so domain_id must not leak into it.
+	th.AssertEquals(t, "Default", ao.DomainName)
+	th.AssertEquals(t, "", ao.DomainID)
+	// The project domain was not given, so it inherits domain_id.
+	th.AssertEquals(t, "domain-id", ao.Scope.DomainID)
+}
+
+func TestAuthOptionsDomainNameWithUserDomainID(t *testing.T) {
+	ao := authOptsForDomains(t, &clientconfig.AuthInfo{
+		DomainName:   "Default",
+		UserDomainID: "user-domain-id",
+	})
+
+	th.AssertEquals(t, "user-domain-id", ao.DomainID)
+	th.AssertEquals(t, "", ao.DomainName)
+	th.AssertEquals(t, "Default", ao.Scope.DomainName)
+}

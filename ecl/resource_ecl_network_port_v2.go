@@ -81,6 +81,7 @@ func resourceNetworkPortV2() *schema.Resource {
 			"fixed_ip": &schema.Schema{
 				Type:          schema.TypeList,
 				Optional:      true,
+				Computed:      true,
 				ConflictsWith: []string{"no_fixed_ip"},
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
@@ -91,6 +92,7 @@ func resourceNetworkPortV2() *schema.Resource {
 						"ip_address": &schema.Schema{
 							Type:     schema.TypeString,
 							Optional: true,
+							Computed: true,
 						},
 					},
 				},
@@ -231,7 +233,7 @@ func resourceNetworkPortV2Read(d *schema.ResourceData, meta interface{}) error {
 	d.Set("device_id", p.DeviceID)
 	d.Set("device_owner", p.DeviceOwner)
 	d.Set("all_fixed_ips", expandNetworkPortFixedIPToStringSlice(p.FixedIPs))
-	d.Set("fixed_ips", p.FixedIPs)
+	d.Set("fixed_ip", flattenNetworkPortFixedIPsV2(p.FixedIPs, d.Get("fixed_ip").([]interface{})))
 	d.Set("mac_address", p.MACAddress)
 	d.Set("managed_by_service", p.ManagedByService)
 	d.Set("name", p.Name)
@@ -474,6 +476,50 @@ func flattenNetworkPortAllowedAddressPairsV2(mac string, allowedAddressPairs []p
 		pairs = append(pairs, pair)
 	}
 	return pairs
+}
+
+// flattenNetworkPortFixedIPsV2 converts the fixed IPs reported by the API into
+// the "fixed_ip" block list. The API does not guarantee any order, so entries
+// already present in existing (the current state/config) keep their position;
+// the remaining ones follow in the order returned by the API.
+func flattenNetworkPortFixedIPsV2(fixedIPs []ports.IP, existing []interface{}) []map[string]interface{} {
+	remaining := make([]ports.IP, len(fixedIPs))
+	copy(remaining, fixedIPs)
+
+	result := make([]map[string]interface{}, 0, len(fixedIPs))
+
+	for _, e := range existing {
+		m, ok := e.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		subnetID, _ := m["subnet_id"].(string)
+		ipAddress, _ := m["ip_address"].(string)
+
+		for i, ip := range remaining {
+			if ip.SubnetID != subnetID {
+				continue
+			}
+			if ipAddress != "" && ip.IPAddress != ipAddress {
+				continue
+			}
+			result = append(result, map[string]interface{}{
+				"subnet_id":  ip.SubnetID,
+				"ip_address": ip.IPAddress,
+			})
+			remaining = append(remaining[:i], remaining[i+1:]...)
+			break
+		}
+	}
+
+	for _, ip := range remaining {
+		result = append(result, map[string]interface{}{
+			"subnet_id":  ip.SubnetID,
+			"ip_address": ip.IPAddress,
+		})
+	}
+
+	return result
 }
 
 func expandNetworkPortFixedIPToStringSlice(fixedIPs []ports.IP) []string {

@@ -71,7 +71,8 @@ The following arguments are supported:
 * `ntp_servers` - (Optional) List of ntp servers.
 
 * `no_gateway` - (Optional) Do not set a gateway IP on this subnet. Changing
-    this removes or adds a default gateway IP of the existing subnet.
+    this to `true` removes the gateway IP of the existing subnet in place.
+    Conflicts with `gateway_ip`.
 
 * `tags` - (Optional) Subnet tags.
 

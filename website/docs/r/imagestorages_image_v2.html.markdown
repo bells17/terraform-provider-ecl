@@ -40,13 +40,13 @@ The following arguments are supported:
 
 * `local_file_path` - (Required) This is the filepath of the raw image file that will be uploaded to Glance.
 
-* `min_disk_gb` - (Optional) Amount of disk space (in GB) required to boot image. Defaults to 0.
+* `min_disk_gb` - (Optional) Amount of disk space (in GB) required to boot image. Defaults to 0. Changing this updates the image in place.
 
-* `min_ram_mb` - (Optional) Amount of ram (in MB) required to boot image. Defaults to 0.
+* `min_ram_mb` - (Optional) Amount of ram (in MB) required to boot image. Defaults to 0. Changing this updates the image in place.
 
 * `name` - (Optional) Descriptive name for the image.
 
-* `protected` - (Optional) If true, image will not be deletable. Defaults to false.
+* `protected` - (Optional) If true, image will not be deletable. Defaults to false. Changing this updates the image in place.
 
 * `tags` - (Optional) String related to the image.
 
@@ -69,6 +69,7 @@ The following attributes are exported:
 * `owner` - Owner of the image.
 * `schema` - URL for schema of the virtual machine image.
 * `size_bytes` - Size of image file in bytes.
+* `virtual_size` - Virtual size of the image in bytes, as reported by the API.
 * `status` - Status of the image.
 * `updated_at` - Date and time of the last image modification.
 

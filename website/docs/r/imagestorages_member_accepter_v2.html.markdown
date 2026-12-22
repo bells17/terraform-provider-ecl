@@ -69,3 +69,11 @@ The following arguments are supported:
 The following attributes are exported:
 
 * `region` - See Argument Reference above.
+
+## Import
+
+Image member accepters can be imported using the `image_member_id` in the format `<image_id>/<member_id>`, e.g.
+
+```
+$ terraform import ecl_imagestorages_member_accepter_v2.accepter_1 <image_id>/<member_id>
+```

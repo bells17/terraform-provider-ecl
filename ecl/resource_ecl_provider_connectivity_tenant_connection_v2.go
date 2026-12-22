@@ -21,6 +21,9 @@ func resourceProviderConnectivityTenantConnectionV2() *schema.Resource {
 		Read:   resourceProviderConnectivityTenantConnectionV2Read,
 		Update: resourceProviderConnectivityTenantConnectionV2Update,
 		Delete: resourceProviderConnectivityTenantConnectionV2Delete,
+		Importer: &schema.ResourceImporter{
+			State: schema.ImportStatePassthrough,
+		},
 		Schema: map[string]*schema.Schema{
 			"name": &schema.Schema{
 				Type:     schema.TypeString,

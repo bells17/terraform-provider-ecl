@@ -12,6 +12,8 @@ package ecl
 import (
 	"fmt"
 	"log"
+	"sort"
+	"strings"
 
 	"github.com/hashicorp/terraform/helper/schema"
 
@@ -259,7 +261,16 @@ func getInstanceNetworkInfoECL(
 func getInstanceAddresses(addresses map[string]interface{}) []InstanceAddresses {
 	var allInstanceAddresses []InstanceAddresses
 
-	for networkName, v := range addresses {
+	// Go randomizes map iteration order. Sort the network names so the
+	// resulting network order is deterministic between reads.
+	networkNames := make([]string, 0, len(addresses))
+	for networkName := range addresses {
+		networkNames = append(networkNames, networkName)
+	}
+	sort.Strings(networkNames)
+
+	for _, networkName := range networkNames {
+		v := addresses[networkName]
 		instanceAddresses := InstanceAddresses{
 			NetworkName: networkName,
 		}
@@ -356,6 +367,13 @@ func flattenInstanceNetworks(
 	// is available. If there isn't, the instance will fail to launch, so
 	// this is a safe assumption at this point.
 	if len(allInstanceNetworks) == 0 {
+		// Look up the instance's ports so that network.port can be populated.
+		// A failure here is not fatal: the port is simply left unset.
+		instancePorts, err := listInstancePorts(d, meta)
+		if err != nil {
+			log.Printf("[WARN] Unable to look up ports of instance %s: %s", d.Id(), err)
+		}
+
 		for _, instanceAddresses := range allInstanceAddresses {
 			for _, instanceNIC := range instanceAddresses.InstanceNICs {
 				v := map[string]interface{}{
@@ -371,6 +389,10 @@ func flattenInstanceNetworks(
 					log.Printf("[WARN] Error getting default network uuid: %s", err)
 				} else {
 					v["uuid"] = networkInfo["uuid"].(string)
+				}
+
+				if portID := findPortIDByMAC(instancePorts, instanceNIC.MAC); portID != "" {
+					v["port"] = portID
 				}
 
 				networks = append(networks, v)
@@ -404,6 +426,42 @@ func flattenInstanceNetworks(
 
 	log.Printf("[DEBUG] flattenInstanceNetworks: %#v", networks)
 	return networks, nil
+}
+
+// listInstancePorts returns the Network API ports attached to the instance.
+func listInstancePorts(d *schema.ResourceData, meta interface{}) ([]ports.Port, error) {
+	config := meta.(*Config)
+	networkClient, err := config.networkV2Client(GetRegion(d, config))
+	if err != nil {
+		return nil, fmt.Errorf("Error creating ECL network client: %s", err)
+	}
+
+	allPages, err := ports.List(networkClient, ports.ListOpts{DeviceID: d.Id()}).AllPages()
+	if err != nil {
+		return nil, err
+	}
+
+	return ports.ExtractPorts(allPages)
+}
+
+// findPortIDByMAC returns the ID of the port whose MAC address matches mac,
+// or an empty string if there is no unique match.
+func findPortIDByMAC(allPorts []ports.Port, mac string) string {
+	if mac == "" {
+		return ""
+	}
+
+	var portID string
+	for _, p := range allPorts {
+		if strings.EqualFold(p.MACAddress, mac) {
+			if portID != "" {
+				return ""
+			}
+			portID = p.ID
+		}
+	}
+
+	return portID
 }
 
 // getInstanceAccessAddresses determines the best IP address to communicate

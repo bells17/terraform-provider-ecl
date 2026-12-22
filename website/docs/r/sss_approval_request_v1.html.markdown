@@ -73,3 +73,11 @@ The following attributes are exported:
 * `registered_time` - Registered time of approval request.
 
 * `updated_time` - Updated time of approval request’s status.
+
+## Import
+
+Approval requests can be imported using the `request_id`, e.g.
+
+```
+$ terraform import ecl_sss_approval_request_v1.request_1 <request_id>
+```

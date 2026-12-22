@@ -9,11 +9,17 @@ import (
 	"github.com/hashicorp/terraform/helper/hashcode"
 	"github.com/hashicorp/terraform/helper/resource"
 	"github.com/hashicorp/terraform/helper/schema"
+	"github.com/hashicorp/terraform/helper/validation"
 	"github.com/nttcom/eclcloud/v3"
 	"github.com/nttcom/eclcloud/v3/ecl/compute/v2/extensions/volumeattach"
 	"github.com/nttcom/eclcloud/v3/ecl/compute/v2/images"
+	"github.com/nttcom/eclcloud/v3/ecl/computevolume/extensions/volumeactions"
 	"github.com/nttcom/eclcloud/v3/ecl/computevolume/v2/volumes"
 )
+
+// volumeV2ExtendPollDelay is the initial delay before polling a volume that is
+// being extended. It is a variable so that tests can shorten it.
+var volumeV2ExtendPollDelay = 5 * time.Second
 
 func resourceComputeVolumeV2() *schema.Resource {
 	return &schema.Resource{
@@ -22,11 +28,14 @@ func resourceComputeVolumeV2() *schema.Resource {
 		Update: resourceComputeVolumeV2Update,
 		Delete: resourceComputeVolumeV2Delete,
 		Importer: &schema.ResourceImporter{
-			State: schema.ImportStatePassthrough,
+			State: resourceComputeVolumeV2Import,
 		},
+
+		CustomizeDiff: resourceComputeVolumeV2CustomizeDiff,
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(10 * time.Minute),
+			Update: schema.DefaultTimeout(10 * time.Minute),
 			Delete: schema.DefaultTimeout(10 * time.Minute),
 		},
 
@@ -39,14 +48,9 @@ func resourceComputeVolumeV2() *schema.Resource {
 				Deprecated: "This attribute is not used to set up the resource.",
 			},
 			"size": &schema.Schema{
-				Type:     schema.TypeInt,
-				Required: true,
-				ForceNew: true,
-				// TODO migrate this function to original IntInSlice function
-				// if you can version up terraform to over 0.12.0
-				ValidateFunc: IntInSlice([]int{
-					1, 15, 40, 80, 100, 300, 500, 1024, 2048, 3072, 4096,
-				}),
+				Type:         schema.TypeInt,
+				Required:     true,
+				ValidateFunc: validation.IntAtLeast(1),
 			},
 			"name": &schema.Schema{
 				Type:     schema.TypeString,
@@ -84,6 +88,21 @@ func resourceComputeVolumeV2() *schema.Resource {
 				Computed: true,
 			},
 			"source_replica": &schema.Schema{
+				Type:     schema.TypeString,
+				Optional: true,
+				ForceNew: true,
+			},
+			"snapshot_id": &schema.Schema{
+				Type:     schema.TypeString,
+				Optional: true,
+				ForceNew: true,
+			},
+			"source_volid": &schema.Schema{
+				Type:     schema.TypeString,
+				Optional: true,
+				ForceNew: true,
+			},
+			"consistencygroup_id": &schema.Schema{
 				Type:     schema.TypeString,
 				Optional: true,
 				ForceNew: true,
@@ -161,6 +180,10 @@ func resourceComputeVolumeV2Create(d *schema.ResourceData, meta interface{}) err
 		Name:             d.Get("name").(string),
 		Size:             d.Get("size").(int),
 		VolumeType:       d.Get("volume_type").(string),
+
+		SnapshotID:         d.Get("snapshot_id").(string),
+		SourceVolID:        d.Get("source_volid").(string),
+		ConsistencyGroupID: d.Get("consistencygroup_id").(string),
 	}
 
 	log.Printf("[DEBUG] Create Options: %#v", createOpts)
@@ -218,6 +241,9 @@ func resourceComputeVolumeV2Read(d *schema.ResourceData, meta interface{}) error
 	d.Set("name", v.Name)
 	d.Set("volume_type", v.VolumeType)
 	d.Set("metadata", v.Metadata)
+	d.Set("snapshot_id", v.SnapshotID)
+	d.Set("source_volid", v.SourceVolID)
+	d.Set("consistencygroup_id", v.ConsistencyGroupID)
 	d.Set("region", GetRegion(d, config))
 
 	attachments := make([]map[string]interface{}, len(v.Attachments))
@@ -241,28 +267,113 @@ func resourceComputeVolumeV2Update(d *schema.ResourceData, meta interface{}) err
 	}
 
 	var updateOpts = volumes.UpdateOpts{}
+	needsUpdate := false
 
 	if d.HasChange("name") {
 		name := d.Get("name").(string)
 		updateOpts.Name = &name
+		needsUpdate = true
 	}
 
 	if d.HasChange("description") {
 		description := d.Get("description").(string)
 		updateOpts.Description = &description
+		needsUpdate = true
 	}
 
 	if d.HasChange("metadata") {
 		metadata := resourceVolumeMetadataV2(d)
 		updateOpts.Metadata = &metadata
+		needsUpdate = true
 	}
 
-	_, err = volumes.Update(computeVolumeClient, d.Id(), updateOpts).Extract()
-	if err != nil {
-		return fmt.Errorf("Error updating ECL compute volume: %s", err)
+	if needsUpdate {
+		_, err = volumes.Update(computeVolumeClient, d.Id(), updateOpts).Extract()
+		if err != nil {
+			return fmt.Errorf("Error updating ECL compute volume: %s", err)
+		}
+	}
+
+	if d.HasChange("size") {
+		oldSize, newSize := d.GetChange("size")
+		if err := validateVolumeV2SizeChange(oldSize.(int), newSize.(int)); err != nil {
+			return err
+		}
+
+		log.Printf("[DEBUG] Extending volume %s from %d GB to %d GB", d.Id(), oldSize.(int), newSize.(int))
+		extendOpts := volumeactions.ExtendSizeOpts{NewSize: newSize.(int)}
+		if err := volumeactions.ExtendSize(computeVolumeClient, d.Id(), extendOpts).ExtractErr(); err != nil {
+			return fmt.Errorf("Error extending ECL compute volume (%s): %s", d.Id(), err)
+		}
+
+		stateConf := &resource.StateChangeConf{
+			Pending:    []string{"extending"},
+			Target:     []string{"available", "in-use"},
+			Refresh:    VolumeV2StateRefreshFunc(computeVolumeClient, d.Id()),
+			Timeout:    d.Timeout(schema.TimeoutUpdate),
+			Delay:      volumeV2ExtendPollDelay,
+			MinTimeout: 3 * time.Second,
+		}
+
+		if _, err := stateConf.WaitForState(); err != nil {
+			return fmt.Errorf("Error waiting for volume (%s) to finish extending: %s", d.Id(), err)
+		}
 	}
 
 	return resourceComputeVolumeV2Read(d, meta)
+}
+
+// validateVolumeV2SizeChange rejects shrinking a volume, because Cinder only
+// supports extending volumes.
+func validateVolumeV2SizeChange(oldSize, newSize int) error {
+	if newSize < oldSize {
+		return fmt.Errorf(
+			"Volumes cannot be shrunk: size can only be increased (current: %d GB, requested: %d GB)",
+			oldSize, newSize)
+	}
+	return nil
+}
+
+func resourceComputeVolumeV2CustomizeDiff(d *schema.ResourceDiff, meta interface{}) error {
+	// Nothing to compare while the resource is being created.
+	if d.Id() == "" || !d.HasChange("size") {
+		return nil
+	}
+
+	oldSize, newSize := d.GetChange("size")
+	return validateVolumeV2SizeChange(oldSize.(int), newSize.(int))
+}
+
+// resourceComputeVolumeV2Import imports a volume and restores the image_id the
+// volume was created from, which the volume API only reports through
+// volume_image_metadata.
+func resourceComputeVolumeV2Import(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	if err := resourceComputeVolumeV2Read(d, meta); err != nil {
+		return nil, err
+	}
+	if d.Id() == "" {
+		return nil, fmt.Errorf("volume not found")
+	}
+
+	config := meta.(*Config)
+	client, err := config.computeVolumeV2Client(GetRegion(d, config))
+	if err != nil {
+		return nil, fmt.Errorf("Error creating ECL compute volume client: %s", err)
+	}
+
+	// ExtractInto already unwraps the top-level "volume" key.
+	var body struct {
+		ImageMetadata map[string]string `json:"volume_image_metadata"`
+	}
+	if err := volumes.Get(client, d.Id()).ExtractInto(&body); err != nil {
+		return nil, CheckDeleted(d, err, "volume")
+	}
+
+	if imageID := body.ImageMetadata["image_id"]; imageID != "" {
+		d.Set("image_id", imageID)
+	}
+
+	return []*schema.ResourceData{d}, nil
 }
 
 func resourceComputeVolumeV2Delete(d *schema.ResourceData, meta interface{}) error {

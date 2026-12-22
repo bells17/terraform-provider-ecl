@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"sort"
 	"strings"
 	"time"
 
@@ -194,6 +195,21 @@ func resourceComputeInstanceV2() *schema.Resource {
 							Type:     schema.TypeBool,
 							Optional: true,
 							Default:  false,
+							ForceNew: true,
+						},
+						"guest_format": &schema.Schema{
+							Type:     schema.TypeString,
+							Optional: true,
+							ForceNew: true,
+						},
+						"device_type": &schema.Schema{
+							Type:     schema.TypeString,
+							Optional: true,
+							ForceNew: true,
+						},
+						"disk_bus": &schema.Schema{
+							Type:     schema.TypeString,
+							Optional: true,
 							ForceNew: true,
 						},
 					},
@@ -722,20 +738,24 @@ func resourceComputeInstanceV2Import(d *schema.ResourceData, meta interface{}) (
 		return nil, fmt.Errorf("Error creating ECL compute volume client: %s", err)
 	}
 
-	devices := make([]map[string]interface{}, len(allAttachments))
-	if len(allAttachments) > 0 {
-		for i, att := range allAttachments {
-			v, err := volumes.Get(computeVolumeClient, att.VolumeID).Extract()
-			if err != nil {
-				return nil, CheckDeleted(d, err, "volume")
-			}
-			devices[i] = make(map[string]interface{})
-			devices[i]["uuid"] = att.VolumeID
-			devices[i]["volume_size"] = v.Size
+	volumeSizes := make(map[string]int, len(allAttachments))
+	for _, att := range allAttachments {
+		v, err := volumes.Get(computeVolumeClient, att.VolumeID).Extract()
+		if err != nil {
+			return nil, CheckDeleted(d, err, "volume")
 		}
+		volumeSizes[att.VolumeID] = v.Size
 	}
+
+	devices := flattenInstanceBlockDevicesV2(allAttachments, volumeSizes, d.Get("block_device").([]interface{}))
 	if len(devices) > 0 {
 		d.Set("block_device", devices)
+	}
+
+	// Metadata is not populated by Read (it only sets all_metadata), so on
+	// import copy the server's metadata when none is tracked in the state.
+	if len(d.Get("metadata").(map[string]interface{})) == 0 && len(server.Metadata) > 0 {
+		d.Set("metadata", server.Metadata)
 	}
 
 	return []*schema.ResourceData{d}, nil
@@ -757,6 +777,63 @@ func ServerV2StateRefreshFunc(client *eclcloud.ServiceClient, instanceID string)
 	}
 }
 
+// flattenInstanceBlockDevicesV2 builds the block_device state value from the
+// volumes attached to an instance. Attachments are ordered by device name so
+// the result is deterministic. Entries already present in existing (matched by
+// uuid) are preserved as they are; for the others, sensible defaults are
+// filled in: source_type and destination_type are "volume", and boot_index is 0
+// for the first device and -1 for the rest.
+func flattenInstanceBlockDevicesV2(
+	attachments []volumeattach.VolumeAttachment, volumeSizes map[string]int, existing []interface{}) []map[string]interface{} {
+
+	existingByUUID := make(map[string]map[string]interface{}, len(existing))
+	for _, e := range existing {
+		if m, ok := e.(map[string]interface{}); ok {
+			if uuid, _ := m["uuid"].(string); uuid != "" {
+				existingByUUID[uuid] = m
+			}
+		}
+	}
+
+	sorted := make([]volumeattach.VolumeAttachment, len(attachments))
+	copy(sorted, attachments)
+	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Device < sorted[j].Device })
+
+	devices := make([]map[string]interface{}, 0, len(sorted))
+	for i, att := range sorted {
+		if m, ok := existingByUUID[att.VolumeID]; ok {
+			preserved := make(map[string]interface{}, len(m))
+			for k, v := range m {
+				preserved[k] = v
+			}
+			if _, ok := preserved["volume_size"]; !ok {
+				preserved["volume_size"] = volumeSizes[att.VolumeID]
+			}
+			devices = append(devices, preserved)
+			continue
+		}
+
+		bootIndex := -1
+		if i == 0 {
+			bootIndex = 0
+		}
+
+		devices = append(devices, map[string]interface{}{
+			"uuid":                  att.VolumeID,
+			"volume_size":           volumeSizes[att.VolumeID],
+			"source_type":           "volume",
+			"destination_type":      "volume",
+			"boot_index":            bootIndex,
+			"delete_on_termination": false,
+			"guest_format":          "",
+			"device_type":           "",
+			"disk_bus":              "",
+		})
+	}
+
+	return devices
+}
+
 func resourceInstanceMetadataV2(d *schema.ResourceData) map[string]string {
 	m := make(map[string]string)
 	for key, val := range d.Get("metadata").(map[string]interface{}) {
@@ -774,6 +851,16 @@ func resourceInstanceBlockDevicesV2(d *schema.ResourceData, bds []interface{}) (
 			VolumeSize:          bdM["volume_size"].(int),
 			BootIndex:           bdM["boot_index"].(int),
 			DeleteOnTermination: bdM["delete_on_termination"].(bool),
+		}
+
+		if v, ok := bdM["guest_format"].(string); ok {
+			blockDeviceOpts[i].GuestFormat = v
+		}
+		if v, ok := bdM["device_type"].(string); ok {
+			blockDeviceOpts[i].DeviceType = v
+		}
+		if v, ok := bdM["disk_bus"].(string); ok {
+			blockDeviceOpts[i].DiskBus = v
 		}
 
 		sourceType := bdM["source_type"].(string)

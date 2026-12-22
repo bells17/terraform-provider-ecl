@@ -89,3 +89,9 @@ In addition, the following attributes are exported:
 * `apply_configurations` - See argument reference above.
 * `system_update` - See argument reference above.
 * `change_plan` - See argument reference above.
+
+## Import
+
+This resource does not support import. It only triggers an action on a load
+balancer and does not correspond to an object that can be read back from the
+API.

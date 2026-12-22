@@ -306,6 +306,7 @@ github.com/nttcom/eclcloud/v3/ecl/compute/v2/extensions/volumeattach
 github.com/nttcom/eclcloud/v3/ecl/compute/v2/flavors
 github.com/nttcom/eclcloud/v3/ecl/compute/v2/images
 github.com/nttcom/eclcloud/v3/ecl/compute/v2/servers
+github.com/nttcom/eclcloud/v3/ecl/computevolume/extensions/volumeactions
 github.com/nttcom/eclcloud/v3/ecl/computevolume/v2/volumes
 github.com/nttcom/eclcloud/v3/ecl/dedicated_hypervisor/v1/licenses
 github.com/nttcom/eclcloud/v3/ecl/dedicated_hypervisor/v1/servers

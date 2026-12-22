@@ -124,7 +124,9 @@ The following attributes are exported:
 * `description` - See Argument Reference above.
 * `device_id` - See Argument Reference above.
 * `device_owner` - See Argument Reference above.
-* `fixed_ip` - See Argument Reference above.
+* `fixed_ip` - See Argument Reference above. Read from the API (including on
+  import), so addresses assigned automatically by the API are tracked without
+  producing a diff.
 * `mac_address` - See Argument Reference above.
 * `region` - See Argument Reference above.
 * `network_id` - See Argument Reference above.
