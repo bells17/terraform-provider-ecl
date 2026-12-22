@@ -46,3 +46,11 @@ The following attributes are exported:
 * `tenant_id` - Tenant ID of the owner.
 * `status` - Status of tenant_connection_request.
 * `approval_request_id` - SSS approval_request ID.
+
+## Import
+
+Tenant connection requests can be imported using the `id`, e.g.
+
+```
+$ terraform import ecl_provider_connectivity_tenant_connection_request_v2.request_1 <tenant_connection_request_id>
+```

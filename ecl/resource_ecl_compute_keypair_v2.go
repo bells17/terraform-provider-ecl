@@ -38,8 +38,9 @@ func resourceComputeKeypairV2() *schema.Resource {
 				ForceNew: true,
 			},
 			"private_key": &schema.Schema{
-				Type:     schema.TypeString,
-				Computed: true,
+				Type:      schema.TypeString,
+				Computed:  true,
+				Sensitive: true,
 			},
 			"fingerprint": &schema.Schema{
 				Type:     schema.TypeString,

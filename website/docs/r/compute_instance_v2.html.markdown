@@ -224,6 +224,16 @@ The `block_device` block supports:
     termination of the instance. Defaults to false. Changing this creates a
     new server.
 
+* `guest_format` - (Optional) Specifies the guest server disk file system
+    format, such as `ext2`, `ext3`, `ext4`, `xfs` or `swap`. Changing this
+    creates a new server.
+
+* `device_type` - (Optional) The low-level device type that will be used, such
+    as `disk`, `cdrom`, `floppy` or `lun`. Changing this creates a new server.
+
+* `disk_bus` - (Optional) The low-level disk bus that will be used, such as
+    `virtio`, `ide`, `scsi` or `usb`. Changing this creates a new server.
+
 ## Attributes Reference
 
 The following attributes are exported:
@@ -254,15 +264,25 @@ Compute instances can be imported using the `id`, e.g.
 $ terraform import ecl_compute_instance_v2.instance_1 f42dbc37-4642-4628-8b47-50bf95d8fdd5
 ```
 
+Import restores the following arguments from the API:
+
+* `block_device` - one entry per attached volume, ordered by device name, with
+  `uuid` and `volume_size`. The remaining fields are filled with defaults
+  because the API does not report them: `source_type` and `destination_type`
+  are `volume`, `boot_index` is `0` for the first device and `-1` for the
+  others, and `delete_on_termination` is `false`. Adjust your configuration to
+  match, or review the plan carefully, before applying.
+* `network` - networks are read in a deterministic (alphabetical by network
+  name) order and `port` is populated when the port can be identified by its
+  MAC address.
+* `metadata` - copied from the server's metadata.
+
 Following arguments are not supported, empty characters or default values are output.
 
 * region
 * user_data
 * stop_before_destroy
-* network
-  - port
 * block_device
-  - source_type
-  - destination_type
-  - boot_index
-  - delete_on_termination
+  - guest_format
+  - device_type
+  - disk_bus

@@ -60,6 +60,9 @@ The following attributes are exported:
 * `region` - See Argument Reference above.
 * `public_key` - See Argument Reference above.
 * `private_key` - The generated private key when no public key is specified.
+    This attribute is sensitive and is masked in plan output, but it is still
+    stored in the Terraform state; protect the state accordingly or pass your own
+    `public_key` instead.
 * `fingerprint` - The fingerprint of the public key.
 
 ## Import

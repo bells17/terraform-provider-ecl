@@ -165,7 +165,7 @@ func (mc MockController) setupHandler(t *testing.T, path string, mocks []Mock) {
 			w.Header().Add("X-Subject-Token", FakeTokenID)
 			w.WriteHeader(v.Response.Code)
 			if v.Response.Body != "" {
-				fmt.Fprintf(w, v.Response.Body)
+				fmt.Fprint(w, v.Response.Body)
 			}
 			break
 		}

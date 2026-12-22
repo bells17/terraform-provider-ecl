@@ -1,6 +1,7 @@
 package ecl
 
 import (
+	"fmt"
 	"log"
 	"time"
 
@@ -14,6 +15,9 @@ func resourceImageStoragesMemberAccepterV2() *schema.Resource {
 		Read:   resourceImageStoragesMemberV2Read,
 		Update: resourceImageStoragesMemberV2Update,
 		Delete: resourceImageStoragesMemberAccepterV2Delete,
+		Importer: &schema.ResourceImporter{
+			State: resourceImageStoragesMemberAccepterV2Import,
+		},
 
 		Timeouts: &schema.ResourceTimeout{
 			Create: schema.DefaultTimeout(30 * time.Minute),
@@ -43,6 +47,19 @@ func resourceImageStoragesMemberAccepterV2() *schema.Resource {
 			},
 		},
 	}
+}
+
+// resourceImageStoragesMemberAccepterV2Import accepts an ID of the form
+// "<image_id>/<member_id>" and restores image_member_id, which Read does not
+// populate but which is a required, ForceNew attribute.
+func resourceImageStoragesMemberAccepterV2Import(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+	if _, _, err := imageStoragesMemberV2ParseID(d.Id()); err != nil {
+		return nil, fmt.Errorf("invalid import ID %q, expected <image_id>/<member_id>: %s", d.Id(), err)
+	}
+
+	d.Set("image_member_id", d.Id())
+
+	return []*schema.ResourceData{d}, nil
 }
 
 func resourceImageStoragesMemberAccepterV2Create(d *schema.ResourceData, meta interface{}) error {

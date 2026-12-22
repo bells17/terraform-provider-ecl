@@ -196,3 +196,11 @@ The following attributes are exported:
 * `network_id` - Network unique id.
 * `port_id` - Port unique id.
 * `status` - Status of tenant_connection.
+
+## Import
+
+Tenant connections can be imported using the `id`, e.g.
+
+```
+$ terraform import ecl_provider_connectivity_tenant_connection_v2.connection_1 <tenant_connection_id>
+```

@@ -20,6 +20,9 @@ func resourceProviderConnectivityTenantConnectionRequestV2() *schema.Resource {
 		Read:   resourceProviderConnectivityTenantConnectionRequestV2Read,
 		Update: resourceProviderConnectivityTenantConnectionRequestV2Update,
 		Delete: resourceProviderConnectivityTenantConnectionRequestV2Delete,
+		Importer: &schema.ResourceImporter{
+			State: schema.ImportStatePassthrough,
+		},
 		Schema: map[string]*schema.Schema{
 			"tenant_id_other": &schema.Schema{
 				Type:     schema.TypeString,

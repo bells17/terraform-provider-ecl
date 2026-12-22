@@ -16,6 +16,9 @@ func resourceSSSApprovalRequestV1() *schema.Resource {
 		Create: resourceSSSApprovalRequestV1Create,
 		Read:   resourceSSSApprovalRequestV1Read,
 		Delete: resourceSSSApprovalRequestV1Delete,
+		Importer: &schema.ResourceImporter{
+			State: schema.ImportStatePassthrough,
+		},
 		Schema: map[string]*schema.Schema{
 			"request_id": &schema.Schema{
 				Type:     schema.TypeString,

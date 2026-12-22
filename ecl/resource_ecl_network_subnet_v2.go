@@ -339,13 +339,9 @@ func resourceNetworkSubnetV2Update(d *schema.ResourceData, meta interface{}) err
 		updateOpts.EnableDHCP = &v
 	}
 
-	if d.HasChange("gateway_ip") {
-		updateOpts.GatewayIP = nil
-		if v, ok := d.GetOk("gateway_ip"); ok {
-			gatewayIP := v.(string)
-			updateOpts.GatewayIP = &gatewayIP
-		}
-	}
+	updateOpts.GatewayIP = resourceSubnetGatewayIPUpdateV2(
+		d.Get("no_gateway").(bool), d.HasChange("no_gateway"),
+		d.Get("gateway_ip").(string), d.HasChange("gateway_ip"))
 
 	if d.HasChange("host_routes") {
 		newHostRoutes, _ := resourceSubnetHostRoutesV2(d)
@@ -375,6 +371,25 @@ func resourceNetworkSubnetV2Update(d *schema.ResourceData, meta interface{}) err
 	}
 
 	return resourceNetworkSubnetV2Read(d, meta)
+}
+
+// resourceSubnetGatewayIPUpdateV2 decides what to send as gateway_ip when
+// updating a subnet. A pointer to an empty string removes the gateway (the SDK
+// encodes it as null); nil leaves the gateway untouched.
+func resourceSubnetGatewayIPUpdateV2(noGateway, noGatewayChanged bool, gatewayIP string, gatewayIPChanged bool) *string {
+	if noGateway {
+		if noGatewayChanged || gatewayIPChanged {
+			empty := ""
+			return &empty
+		}
+		return nil
+	}
+
+	if gatewayIPChanged && gatewayIP != "" {
+		return &gatewayIP
+	}
+
+	return nil
 }
 
 func resourceNetworkSubnetV2Delete(d *schema.ResourceData, meta interface{}) error {

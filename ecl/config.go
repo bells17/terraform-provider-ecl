@@ -19,28 +19,29 @@ import (
 )
 
 type Config struct {
-	CACertFile        string
-	ClientCertFile    string
-	ClientKeyFile     string
-	Cloud             string
-	DefaultDomain     string
-	DomainID          string
-	DomainName        string
-	EndpointType      string
-	ForceSSSEndpoint  string
-	IdentityEndpoint  string
-	Insecure          *bool
-	Password          string
-	ProjectDomainName string
-	ProjectDomainID   string
-	Region            string
-	TenantID          string
-	TenantName        string
-	Token             string
-	UserDomainName    string
-	UserDomainID      string
-	Username          string
-	UserID            string
+	CACertFile          string
+	ClientCertFile      string
+	ClientKeyFile       string
+	Cloud               string
+	ComputeMicroversion string
+	DefaultDomain       string
+	DomainID            string
+	DomainName          string
+	EndpointType        string
+	ForceSSSEndpoint    string
+	IdentityEndpoint    string
+	Insecure            *bool
+	Password            string
+	ProjectDomainName   string
+	ProjectDomainID     string
+	Region              string
+	TenantID            string
+	TenantName          string
+	Token               string
+	UserDomainName      string
+	UserDomainID        string
+	Username            string
+	UserID              string
 
 	OsClient *eclcloud.ProviderClient
 }
@@ -241,10 +242,19 @@ func (c *Config) baremetalV2Client(region string) (*eclcloud.ServiceClient, erro
 }
 
 func (c *Config) computeV2Client(region string) (*eclcloud.ServiceClient, error) {
-	return ecl.NewComputeV2(c.OsClient, eclcloud.EndpointOpts{
+	client, err := ecl.NewComputeV2(c.OsClient, eclcloud.EndpointOpts{
 		Region:       c.determineRegion(region),
 		Availability: c.getEndpointType(),
 	})
+	if err != nil {
+		return nil, err
+	}
+
+	if c.ComputeMicroversion != "" {
+		client.Microversion = c.ComputeMicroversion
+	}
+
+	return client, nil
 }
 
 func (c *Config) dnsV2Client(region string) (*eclcloud.ServiceClient, error) {

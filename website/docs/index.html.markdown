@@ -99,9 +99,14 @@ The following arguments are supported:
 
 * `project_domain_id` - (Optional) The domain ID where the project is located
   If omitted, the `OS_PROJECT_DOMAIN_ID` environment variable is checked.
+  There is no default value: when neither `project_domain_name` nor
+  `project_domain_id` is set, `default_domain` is used.
 
 * `domain_id` - (Optional) The ID of the Domain to scope to (Identity v3). If
-  omitted, the `OS_DOMAIN_ID` environment variable is checked.
+  omitted, the `OS_DOMAIN_ID` environment variable is checked. There is no
+  default value. When set, it is only copied to the user domain (or project
+  domain) if neither the `*_domain_id` nor the `*_domain_name` of that domain
+  is set, so `user_domain_name = "Default"` no longer conflicts with it.
 
 * `domain_name` - (Optional) The Name of the Domain to scope to (Identity v3).
   If omitted, the following environment variables are checked (in this order):
@@ -110,7 +115,14 @@ The following arguments are supported:
 * `default_domain` - (Optional) The ID of the Domain to scope to if no other
   domain is specified (Identity v3). If omitted, the environment variable
   `OS_DEFAULT_DOMAIN` is checked or a default value of "default" will be
-  used.
+  used. It is applied to the user domain and the project domain only when
+  neither a domain name nor a domain ID is configured for them.
+
+* `compute_microversion` - (Optional) The Nova API microversion (for example
+  `2.37`) sent in the `X-OpenStack-Nova-API-Version` header of every Compute v2
+  request. If omitted, the `OS_COMPUTE_API_VERSION` environment variable is
+  checked; if that is also empty no microversion header is sent and the base
+  API version is used.
 
 * `insecure` - (Optional) Trust self-signed SSL certificates. If omitted, the
   `OS_INSECURE` environment variable is used.

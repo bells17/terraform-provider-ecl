@@ -102,7 +102,7 @@ func dataSourceStorageVirtualStorageV1Read(d *schema.ResourceData, meta interfac
 	if _, ok := d.GetOk("virtual_storage_id"); ok {
 		vs, err := virtualstorages.Get(client, d.Get("virtual_storage_id").(string)).Extract()
 		if err != nil {
-			return fmt.Errorf(noResultMessage)
+			return fmt.Errorf("%s", noResultMessage)
 		}
 		return virtualStorageSchemaSet(d, vs)
 	}
@@ -118,7 +118,7 @@ func dataSourceStorageVirtualStorageV1Read(d *schema.ResourceData, meta interfac
 	}
 
 	if len(tmpAllVirtualStorages) < 1 {
-		return fmt.Errorf(noResultMessage)
+		return fmt.Errorf("%s", noResultMessage)
 	}
 
 	var allVirtualStorages []virtualstorages.VirtualStorage
@@ -139,7 +139,7 @@ func dataSourceStorageVirtualStorageV1Read(d *schema.ResourceData, meta interfac
 	}
 
 	if len(refinedVirtualStorages) < 1 {
-		return fmt.Errorf(noResultMessage)
+		return fmt.Errorf("%s", noResultMessage)
 	}
 
 	if len(refinedVirtualStorages) > 1 {

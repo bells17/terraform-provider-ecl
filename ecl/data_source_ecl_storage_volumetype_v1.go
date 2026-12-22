@@ -76,7 +76,7 @@ func dataSourceStorageVolumeTypeV1Read(d *schema.ResourceData, meta interface{})
 			client,
 			d.Get("volume_type_id").(string)).Extract()
 		if err != nil {
-			return fmt.Errorf(noResultMessage)
+			return fmt.Errorf("%s", noResultMessage)
 		}
 		return volumeTypeSchemaSet(d, vt)
 	}
@@ -92,7 +92,7 @@ func dataSourceStorageVolumeTypeV1Read(d *schema.ResourceData, meta interface{})
 	}
 
 	if len(tmpAllVolumeTypes) < 1 {
-		return fmt.Errorf(noResultMessage)
+		return fmt.Errorf("%s", noResultMessage)
 	}
 
 	var allVolumeTypes []volumetypes.VolumeType
@@ -113,7 +113,7 @@ func dataSourceStorageVolumeTypeV1Read(d *schema.ResourceData, meta interface{})
 	}
 
 	if len(refinedVolumeTypes) < 1 {
-		return fmt.Errorf(noResultMessage)
+		return fmt.Errorf("%s", noResultMessage)
 	}
 
 	if len(refinedVolumeTypes) > 1 {
